@@ -1,0 +1,51 @@
+# ============ Python ============
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+*.egg
+.venv/
+venv/
+env/
+
+# ============ Node.js ============
+node_modules/
+frontend/dist/
+.pnpm-store/
+
+# ============ IDE ============
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# ============ Environment ============
+.env
+.env.local
+.env.production
+
+# ============ AI 模型文件 ============
+ai/checkpoints/
+ai/data/
+*.pth
+*.onnx
+*.tflite
+
+# ============ 上传文件 ============
+backend/uploads/
+uploads/
+
+# ============ 日志 ============
+*.log
+logs/
+
+# ============ Docker ============
+docker-compose.override.yml
+
+# ============ 其他 ============
+*.bak
+*.tmp
+.cache/
