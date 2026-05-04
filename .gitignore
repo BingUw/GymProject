@@ -30,10 +30,19 @@ frontend/dist/
 # ============ AI 模型文件 ============
 # 已训练好的 stgcn 权重纳入版本控制（13MB）方便客户端部署
 ai/checkpoints/*.zip
+ai/data/raw/
 ai/data/raw_videos/
 ai/data/processed/
 ai/data/synthetic/
+ai/data/augmented/
+ai/data/_flat_videos/
+ai/data/_DATASET_INFO.txt
 *.tflite
+
+# AI 数据预处理 / 训练用的独立 venv（不进版本控制）
+ai/.venv_ai/
+ai/.venv_data/
+ai/.venv_train/
 
 # ============ 上传文件 ============
 backend/uploads/

@@ -719,7 +719,7 @@ cd C:\nginx
 | `backend/app/config.py` | 新增 `DEEPSEEK_*` 配置 |
 | `backend/requirements.txt` | 新增 `openai==1.55.0` |
 | `ai/checkpoints/*.onnx` `*.pth` | 5 个模型文件（约 13MB） |
-| `deploy/windows/download_dataset.ps1` | 可选：训练数据下载脚本 |
+| `ai/README_TRAIN.md` | 可选：客户端 GPU 重训指南（独立 venv） |
 
 > 如果使用 git，直接 `git pull` 即可（模型文件已纳入版本控制）。
 
@@ -768,21 +768,15 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2
 2. **ST-GCN 模型本地化**：访问 `http://localhost:6006/api/docs`，调用 `GET /api/ai/info` 应返回 `available: true`、`model_size_mb: 4.07`
 3. **AI 健身计划**：左侧菜单「AI 健身计划」→ 选择目标/周期/天数 →「生成 AI 健身计划」→ 右侧应展示完整计划（DeepSeek 已配置时显示「DeepSeek 智能生成」绿色 tag）→ 点「保存为我的训练计划」→ 跳转到训练计划页可看到
 
-### 12.6 训练数据下载（可选，仅演示/重训用）
+### 12.6 重训模型（可选）
 
-模型已经训练完毕，**如不需要重训可跳过本步**。如想还原训练流程或需要演示数据集：
+模型已经训练完毕并随仓库下发（`ai/checkpoints/stgcn.onnx`），**如不需要重训可跳过本步**。
 
-```powershell
-cd D:\GymProject
-.\venv\Scripts\Activate.ps1   # 复用后端虚拟环境
-powershell -ExecutionPolicy Bypass -File deploy\windows\download_dataset.ps1
-```
+如想用我们处理好的数据集自己重训，请参考 [ai/README_TRAIN.md](../../ai/README_TRAIN.md)：
 
-脚本会从 `hf-mirror.com` 镜像下载 `RickyRiccio/Real_Time_Exercise_Recognition_Dataset`（约 1-2GB），并自动调用 `video_to_keypoints.py` 提取关键点 + `augmentation.py` 做 3× 增强，输出到 `ai/data/processed/` 与 `ai/data/synthetic/`。
+- 收到 `gym_dataset_processed.zip` 后解压到 `D:\GymProject\ai\data\`
+- 创建独立训练 venv `D:\GymProject\ai\.venv_train`（**不要复用后端 venv**）
+- 安装 CUDA 12.1 版 PyTorch + 训练依赖
+- 运行 `python training\train.py --data_dir data\synthetic --epochs 50`
 
-完成后可执行：
-
-```powershell
-cd D:\GymProject\ai
-python training\train.py --data_dir ..\ai\data\synthetic --epochs 50
-```
+完整步骤、显存调优、ONNX 导出请见该文档。

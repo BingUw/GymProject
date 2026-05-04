@@ -58,8 +58,7 @@ GymProject/
 │   └── evaluation/             # 模型导出 (ONNX) + 量化
 ├── deploy/                     # 部署配置
 │   ├── autodl/                 # AutoDL 一键部署脚本
-│   ├── windows/                # Windows Server 详细部署文档 + 数据下载脚本
-│   ├── download_dataset.sh     # Linux 训练数据下载（hf-mirror）
+│   ├── windows/                # Windows Server 详细部署文档
 │   └── mysql/init.sql          # 数据库初始化
 └── README.md
 ```
