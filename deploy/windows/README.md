@@ -703,6 +703,25 @@ cd C:\nginx
 
 > 本节用于已经按上面流程部署成功的客户机器，新增「摄像头自动落库」「AI 智能推荐健身计划」「ST-GCN 模型本地化」三项能力。无需重建数据库、无需改 Nginx、无需新增表，整体增量约 13 MB + 1 个 Python 包。
 
+### 12.0 一键升级脚本（推荐方式）
+
+如果你是从 GitHub 下载的 v2 ZIP 包，直接用一键脚本，全程 5-10 分钟：
+
+```powershell
+# 1. 关闭运行中的 uvicorn 窗口 (Ctrl+C)
+# 2. 以管理员身份打开 PowerShell:
+cd D:\GymProject\deploy\windows
+powershell -ExecutionPolicy Bypass -File replace_to_v2.ps1 -ZipPath "$HOME\Downloads\GymProject-v2.zip"
+# 3. 按提示填 DeepSeek API Key (可留空)
+# 4. 完成后按提示启动 uvicorn 和 nginx
+```
+
+脚本会自动完成：备份 `.env` → 重命名旧目录 → 解压新版 → 复用 venv 和 node_modules → 还原 .env + 追加 DeepSeek 配置 → 装 openai → npm run build。失败时自动回滚。
+
+> **不动 `D:\gym-data`、不动 MySQL 数据库、不动 Nginx 配置**，所有用户数据保留。
+
+如果你想看每一步细节或手动操作，看下面 12.1-12.5。
+
 ### 12.1 覆盖代码与模型
 
 将新版 `GymProject` 同步到 `D:\GymProject`（直接覆盖即可，已修改/新增的文件清单）：
