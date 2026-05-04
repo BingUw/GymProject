@@ -30,8 +30,8 @@
           <template #title>训练计划</template>
         </el-menu-item>
         <el-menu-item index="/ai-model">
-          <el-icon><Cpu /></el-icon>
-          <template #title>AI 模型</template>
+          <el-icon><MagicStick /></el-icon>
+          <template #title>AI 健身计划</template>
         </el-menu-item>
         <el-menu-item index="/profile">
           <el-icon><User /></el-icon>
@@ -80,7 +80,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import {
-  DataAnalysis, Camera, List, Calendar, User, Cpu,
+  DataAnalysis, Camera, List, Calendar, User, MagicStick,
   Fold, Expand,
 } from '@element-plus/icons-vue'
 
@@ -94,7 +94,7 @@ const titleMap: Record<string, string> = {
   '/training': '训练记录',
   '/plans': '训练计划',
   '/plans/create': '创建计划',
-  '/ai-model': 'AI 模型',
+  '/ai-model': 'AI 健身计划',
   '/profile': '个人中心',
 }
 

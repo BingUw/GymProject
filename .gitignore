@@ -28,10 +28,11 @@ frontend/dist/
 .env.production
 
 # ============ AI 模型文件 ============
-ai/checkpoints/
-ai/data/
-*.pth
-*.onnx
+# 已训练好的 stgcn 权重纳入版本控制（13MB）方便客户端部署
+ai/checkpoints/*.zip
+ai/data/raw_videos/
+ai/data/processed/
+ai/data/synthetic/
 *.tflite
 
 # ============ 上传文件 ============
@@ -41,9 +42,6 @@ uploads/
 # ============ 日志 ============
 *.log
 logs/
-
-# ============ Docker ============
-docker-compose.override.yml
 
 # ============ 其他 ============
 *.bak

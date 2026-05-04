@@ -17,8 +17,15 @@ class Settings(BaseSettings):
     UPLOAD_DIR: str = "./uploads"
     MAX_UPLOAD_SIZE: int = 200 * 1024 * 1024  # 200MB
 
+    # DeepSeek LLM (OpenAI 兼容接口) — 用于 AI 智能健身计划推荐
+    # 未配置 KEY 时推荐接口会回退到本地启发式规则，不影响其他功能
+    DEEPSEEK_API_KEY: str = ""
+    DEEPSEEK_BASE_URL: str = "https://api.deepseek.com"
+    DEEPSEEK_MODEL: str = "deepseek-chat"
+
     class Config:
         env_file = ".env"
+        extra = "ignore"
 
 
 @lru_cache()

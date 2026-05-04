@@ -765,3 +765,93 @@ cd C:\nginx
 | `D:\gym-data\logs\` | 后端日志 |
 | `D:\GymProject\backend\.env` | 后端环境变量配置 |
 | `C:\nginx\conf\nginx.conf` | Nginx 配置 |
+
+---
+
+## 12. 增量升级（推荐计划 + ST-GCN 本地化）
+
+> 本节用于已经按上面流程部署成功的客户机器，新增「摄像头自动落库」「AI 智能推荐健身计划」「ST-GCN 模型本地化」三项能力。无需重建数据库、无需改 Nginx、无需新增表，整体增量约 13 MB + 1 个 Python 包。
+
+### 12.1 覆盖代码与模型
+
+将新版 `GymProject` 同步到 `D:\GymProject`（直接覆盖即可，已修改/新增的文件清单）：
+
+| 文件 | 说明 |
+|------|------|
+| `frontend/src/views/analysis/RealtimeAnalysis.vue` | 修改：rep 计数 + 停止时静默落库 |
+| `frontend/src/views/ai/AIModel.vue` | 重写：AI 健身计划推荐页 |
+| `frontend/src/api/index.ts` | 新增 `recommendPlan` / `recommendStatus` |
+| `frontend/src/layouts/MainLayout.vue` | 菜单文字：`AI 模型` → `AI 健身计划` |
+| `backend/app/schemas/training.py` | 补 3 个可选字段 |
+| `backend/app/api/ai_recommend.py` | 新增：DeepSeek 调用 + 本地回退 |
+| `backend/app/main.py` | 注册新路由 |
+| `backend/app/config.py` | 新增 `DEEPSEEK_*` 配置 |
+| `backend/requirements.txt` | 新增 `openai==1.55.0` |
+| `ai/checkpoints/*.onnx` `*.pth` | 5 个模型文件（约 13MB） |
+| `deploy/windows/download_dataset.ps1` | 可选：训练数据下载脚本 |
+
+> 如果使用 git，直接 `git pull` 即可（模型文件已纳入版本控制）。
+
+### 12.2 安装新增 Python 依赖
+
+```powershell
+cd D:\GymProject\backend
+.\venv\Scripts\Activate.ps1
+pip install openai==1.55.0
+# 若网络慢可加镜像源：
+# pip install openai==1.55.0 -i https://pypi.tuna.tsinghua.edu.cn/simple
+```
+
+### 12.3 配置 DeepSeek API Key（可选，但强烈建议）
+
+打开 `D:\GymProject\backend\.env`，**追加**两行：
+
+```env
+DEEPSEEK_API_KEY=sk-你的KEY
+DEEPSEEK_BASE_URL=https://api.deepseek.com
+DEEPSEEK_MODEL=deepseek-chat
+```
+
+> **不填 KEY 也能跑**：AI 推荐页会自动降级到本地启发式规则引擎，仍然能根据用户身体数据生成计划，仅推荐内容固定一些。
+>
+> 申请 KEY：https://platform.deepseek.com/api_keys （新用户有免费额度）
+
+### 12.4 重新构建前端 + 重启后端
+
+```powershell
+# 重新构建前端
+cd D:\GymProject\frontend
+npm run build
+
+# 重启后端：在 uvicorn 运行的窗口按 Ctrl+C，然后重新启动
+cd D:\GymProject\backend
+.\venv\Scripts\Activate.ps1
+uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2
+```
+
+> Nginx 不需要 reload，因为 `frontend\dist\` 内容直接被覆盖了。
+
+### 12.5 验证
+
+1. **训练记录自动保存**：浏览器进入「实时分析」→「开始分析」→ 做几个动作 →「停止分析」→ 应弹出「训练记录已保存」提示 → 进入「训练记录」页应能看到新增条目
+2. **ST-GCN 模型本地化**：访问 `http://localhost:6006/api/docs`，调用 `GET /api/ai/info` 应返回 `available: true`、`model_size_mb: 4.07`
+3. **AI 健身计划**：左侧菜单「AI 健身计划」→ 选择目标/周期/天数 →「生成 AI 健身计划」→ 右侧应展示完整计划（DeepSeek 已配置时显示「DeepSeek 智能生成」绿色 tag）→ 点「保存为我的训练计划」→ 跳转到训练计划页可看到
+
+### 12.6 训练数据下载（可选，仅演示/重训用）
+
+模型已经训练完毕，**如不需要重训可跳过本步**。如想还原训练流程或需要演示数据集：
+
+```powershell
+cd D:\GymProject
+.\venv\Scripts\Activate.ps1   # 复用后端虚拟环境
+powershell -ExecutionPolicy Bypass -File deploy\windows\download_dataset.ps1
+```
+
+脚本会从 `hf-mirror.com` 镜像下载 `RickyRiccio/Real_Time_Exercise_Recognition_Dataset`（约 1-2GB），并自动调用 `video_to_keypoints.py` 提取关键点 + `augmentation.py` 做 3× 增强，输出到 `ai/data/processed/` 与 `ai/data/synthetic/`。
+
+完成后可执行：
+
+```powershell
+cd D:\GymProject\ai
+python training\train.py --data_dir ..\ai\data\synthetic --epochs 50
+```

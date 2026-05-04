@@ -46,4 +46,12 @@ export const aiModelApi = {
   getTrainingHistory: () => request.get('/ai/training-history'),
   getOptimization: () => request.get('/ai/optimization'),
   predict: (data: any) => request.post('/ai/predict', data),
+  recommendStatus: () => request.get('/ai/recommend-status'),
+  recommendPlan: (data: {
+    goal: string
+    weeks: number
+    days_per_week: number
+    focus_areas?: string[]
+    extra_requirements?: string
+  }) => request.post('/ai/recommend-plan', data),
 }

@@ -122,6 +122,9 @@
               </el-tag>
             </el-descriptions-item>
             <el-descriptions-item label="时长">{{ sessionDuration }}</el-descriptions-item>
+            <el-descriptions-item label="完成次数">
+              <span style="font-weight: 600; color: #409eff">{{ repCount }}</span>
+            </el-descriptions-item>
             <el-descriptions-item label="帧数">{{ frameCount }}</el-descriptions-item>
             <el-descriptions-item label="平均评分">{{ avgScore }}</el-descriptions-item>
           </el-descriptions>
@@ -133,8 +136,9 @@
 
 <script setup lang="ts">
 import { ref, computed, onUnmounted } from 'vue'
+import { ElMessage } from 'element-plus'
 import { Camera, Cpu } from '@element-plus/icons-vue'
-import { analysisApi, aiModelApi } from '@/api'
+import { analysisApi, aiModelApi, trainingApi } from '@/api'
 
 const ACTION_LABELS: Record<string, string> = {
   squat: '深蹲', pushup: '俯卧撑', plank: '平板支撑', lunge: '弓步蹲',
@@ -167,6 +171,18 @@ const startTime = ref(0)
 let animationId: number | null = null
 let stream: MediaStream | null = null
 let lastSpeakTime = 0
+
+const repCount = ref(0)
+const allIssues = ref<Map<string, number>>(new Map())
+const detailScoresAcc = ref<Record<string, number[]>>({})
+type RepPhase = 'up' | 'down'
+const repState = ref<{ phase: RepPhase; lastAngle: number }>({ phase: 'up', lastAngle: 180 })
+const REP_THRESHOLDS: Record<string, { angleKey: string; downAt: number; upAt: number }> = {
+  squat: { angleKey: 'left_knee', downAt: 110, upAt: 160 },
+  pushup: { angleKey: 'left_elbow', downAt: 100, upAt: 150 },
+  lunge: { angleKey: 'left_knee', downAt: 110, upAt: 160 },
+  plank: { angleKey: 'left_hip', downAt: 0, upAt: 0 },
+}
 
 function onModeChange(mode: string) {
   if (mode !== 'auto') {
@@ -230,13 +246,20 @@ async function startAnalysis() {
     startTime.value = Date.now()
     frameCount.value = 0
     scoreHistory.value = []
+    repCount.value = 0
+    allIssues.value = new Map()
+    detailScoresAcc.value = {}
+    repState.value = { phase: 'up', lastAngle: 180 }
     analyzeLoop()
   } catch (err) {
     console.error('Failed to access camera:', err)
+    ElMessage.error('无法访问摄像头，请检查浏览器权限')
   }
 }
 
 function stopAnalysis() {
+  const wasAnalyzing = isAnalyzing.value
+  const sessionFrames = frameCount.value
   isAnalyzing.value = false
   if (animationId) {
     cancelAnimationFrame(animationId)
@@ -249,6 +272,62 @@ function stopAnalysis() {
   isCameraReady.value = false
   keypointsBuffer.value = []
   stgcnPending = false
+
+  if (wasAnalyzing && sessionFrames >= 5) {
+    saveTrainingRecord()
+  }
+}
+
+async function saveTrainingRecord() {
+  const duration = Math.max(1, Math.floor((Date.now() - startTime.value) / 1000))
+  const avg = scoreHistory.value.length
+    ? scoreHistory.value.reduce((a, b) => a + b, 0) / scoreHistory.value.length
+    : 0
+  const finalAction = recognitionMode.value === 'auto' && recognizedAction.value
+    ? recognizedAction.value
+    : actionType.value
+  const topIssues = Array.from(allIssues.value.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([msg, n]) => `${msg}(${n}次)`)
+  const summary = topIssues.length
+    ? `主要问题: ${topIssues.join('; ')}`
+    : `${ACTION_LABELS[finalAction] || finalAction} 动作整体规范`
+  const detail: Record<string, number> = {}
+  for (const [k, arr] of Object.entries(detailScoresAcc.value)) {
+    if (arr.length) {
+      detail[k] = Math.round((arr.reduce((a, b) => a + b, 0) / arr.length) * 10) / 10
+    }
+  }
+
+  try {
+    await trainingApi.createRecord({
+      action_type: finalAction,
+      scene: 'home',
+      duration,
+      rep_count: repCount.value,
+      overall_score: Math.round(avg * 10) / 10,
+      feedback_summary: summary,
+      detail_scores: detail,
+    })
+    ElMessage.success(`训练记录已保存（${duration}秒 / ${repCount.value}次 / 评分${Math.round(avg)}）`)
+  } catch (e) {
+    console.warn('保存训练记录失败:', e)
+  }
+}
+
+function updateRepCount(angles: Record<string, number>) {
+  const cfg = REP_THRESHOLDS[recognitionMode.value === 'auto' ? (recognizedAction.value || actionType.value) : actionType.value]
+  if (!cfg || cfg.downAt === 0) return
+  const a = angles[cfg.angleKey]
+  if (typeof a !== 'number') return
+  if (repState.value.phase === 'up' && a < cfg.downAt) {
+    repState.value.phase = 'down'
+  } else if (repState.value.phase === 'down' && a > cfg.upAt) {
+    repState.value.phase = 'up'
+    repCount.value += 1
+  }
+  repState.value.lastAngle = a
 }
 
 function analyzeLoop() {
@@ -304,6 +383,17 @@ async function captureAndAnalyze() {
       currentAngles.value = result.angles || null
       scoreHistory.value.push(result.score)
       frameCount.value++
+
+      for (const issue of result.issues || []) {
+        allIssues.value.set(issue, (allIssues.value.get(issue) || 0) + 1)
+      }
+      if (result.angles) {
+        for (const [k, v] of Object.entries(result.angles as Record<string, number>)) {
+          if (!detailScoresAcc.value[k]) detailScoresAcc.value[k] = []
+          detailScoresAcc.value[k].push(v as number)
+        }
+        updateRepCount(result.angles as Record<string, number>)
+      }
 
       drawSkeleton(ctx, result.keypoints, canvas.width, canvas.height)
 

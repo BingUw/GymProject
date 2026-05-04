@@ -18,3 +18,4 @@ torchvision==0.20.1
 onnxruntime==1.20.1
 minio==7.2.12
 alembic==1.14.0
+openai==1.55.0

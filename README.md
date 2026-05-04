@@ -23,7 +23,7 @@
 │  MySQL 8.0 + Redis 7 + 本地文件存储                   │
 ├─────────────────────────────────────────────────────┤
 │                   部署                                │
-│  Docker Compose / Nginx 反向代理                      │
+│  Linux (AutoDL) / Windows Server + Nginx 反向代理      │
 └─────────────────────────────────────────────────────┘
 ```
 
@@ -41,7 +41,6 @@ GymProject/
 │   │   ├── config.py           # 配置管理
 │   │   ├── database.py         # 数据库连接
 │   │   └── main.py             # 应用入口
-│   ├── Dockerfile
 │   └── requirements.txt
 ├── frontend/                   # Vue 3 + TypeScript 前端
 │   ├── src/
@@ -50,15 +49,18 @@ GymProject/
 │   │   ├── layouts/            # 布局组件
 │   │   ├── stores/             # Pinia 状态管理
 │   │   └── router/             # 路由配置
-│   ├── Dockerfile
 │   └── nginx.conf
 ├── ai/                         # AI 模型模块
+│   ├── checkpoints/            # 已训练好的 ST-GCN 模型 (onnx/pth)
 │   ├── models/                 # ST-GCN 模型定义
+│   ├── preprocessing/          # 视频→关键点 + 数据增强
 │   ├── training/               # 数据集 + 训练脚本
-│   └── evaluation/             # 模型导出 (ONNX)
+│   └── evaluation/             # 模型导出 (ONNX) + 量化
 ├── deploy/                     # 部署配置
+│   ├── autodl/                 # AutoDL 一键部署脚本
+│   ├── windows/                # Windows Server 详细部署文档 + 数据下载脚本
+│   ├── download_dataset.sh     # Linux 训练数据下载（hf-mirror）
 │   └── mysql/init.sql          # 数据库初始化
-├── docker-compose.yml          # 一键部署
 └── README.md
 ```
 
@@ -127,18 +129,9 @@ python evaluation/quantize.py dynamic --input /root/autodl-tmp/checkpoints/stgcn
 3. **实例重启后**：需要重新运行 `bash deploy/autodl/start.sh`
 4. **省钱**：不用时关机，AutoDL 关机后不计费（数据保留）
 
-### 腾讯云轻量服务器部署（备选方案）
+### Windows Server 部署（生产环境推荐）
 
-如需长期稳定运行，也可以用腾讯云轻量应用服务器（2核2G）：
-
-```bash
-scp -r GymProject root@你的服务器IP:/root/
-ssh root@你的服务器IP
-cd /root/GymProject
-bash deploy/setup-server.sh      # 初始化 (Swap + Docker + 防火墙)
-vi .env                          # 改数据库密码
-docker compose up -d --build     # Docker 一键启动
-```
+详细步骤见 [`deploy/windows/README.md`](deploy/windows/README.md)。环境清单：Python 3.10+ / Node.js 18+ / MySQL 8.0 / Redis / Nginx，原生服务运行（无容器）。
 
 ## 本地开发
 
@@ -185,7 +178,20 @@ python evaluation/export_onnx.py --model_path ../checkpoints/best_model.pth
 
 - **前端**: Vue 3 + TypeScript + Element Plus + ECharts + Vite
 - **后端**: Python + FastAPI + SQLAlchemy + asyncmy
-- **AI**: MediaPipe Pose + ST-GCN (PyTorch) + ONNX Runtime
+- **AI 分析**: MediaPipe Pose + ST-GCN (PyTorch) + ONNX Runtime
+- **AI 推荐**: DeepSeek LLM (OpenAI 兼容接口) + 本地启发式回退
 - **数据库**: MySQL 8.0 + Redis 7
 - **存储**: 本地文件存储
-- **部署**: AutoDL / Docker Compose + Nginx
+- **部署**: Linux (AutoDL) 原生服务 / Windows Server 原生服务 + Nginx 反向代理
+
+## DeepSeek API 配置（AI 健身计划推荐）
+
+「AI 健身计划」页面通过 DeepSeek LLM 根据用户身体数据 + 训练历史生成个性化计划。在 `backend/.env` 配置：
+
+```env
+DEEPSEEK_API_KEY=sk-你的KEY      # 申请: https://platform.deepseek.com/api_keys
+DEEPSEEK_BASE_URL=https://api.deepseek.com
+DEEPSEEK_MODEL=deepseek-chat
+```
+
+> 不配置 KEY 也能用，会自动回退到本地启发式规则。

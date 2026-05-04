@@ -10,6 +10,9 @@ class TrainingRecordCreate(BaseModel):
     video_url: Optional[str] = ""
     duration: int = 0
     rep_count: int = 0
+    overall_score: float = 0.0
+    feedback_summary: str = ""
+    detail_scores: dict = {}
 
 
 class TrainingRecordResponse(BaseModel):
